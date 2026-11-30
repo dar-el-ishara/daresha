@@ -5,6 +5,108 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#dfc392" />
 <title>دار الإشارة</title>
+<style>#root{visibility:hidden}</style><script>
+/* بوابة الكود لتطبيق دار الإشارة — نفس نمط دفتر المدرب: كود + device_id، والملف بيتسحب من get-file. */
+(function () {
+  var GC = 'https://bkchgimuzcihcrfgkonl.supabase.co/functions/v1/get-content';
+  var GF = 'https://bkchgimuzcihcrfgkonl.supabase.co/functions/v1/get-file';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJrY2hnaW11emNpaGNyZmdrb25sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5OTIzMzcsImV4cCI6MjExMTU2ODMzN30.tY7slifDDrllphsWorYIsin4FM9_7KcEAXtMDArSlQI';
+  var CK = 'dcode', DK = 'ddev', OK = 'dok';
+  var MSG = {
+    invalid_or_revoked: 'الكود غير صالح أو تم إيقافه.',
+    code_expired: 'الكود ده انتهت صلاحيته. اطلب كود جديد.',
+    device_limit: 'الكود ده مفتوح على أجهزة كتير. اقفل جهاز تاني أو اطلب كود جديد.',
+    rate_limited: 'محاولات كتير على الكود. استنى دقيقة وجرب تاني.'
+  };
+  function ls(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(k);
+      if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+    } catch (e) {}
+    return null;
+  }
+  function dev() {
+    var d = ls(DK);
+    if (!d) { d = ''; var a = '0123456789abcdef'; for (var i = 0; i < 32; i++) d += a[Math.floor(Math.random() * 16)]; ls(DK, d); }
+    return d;
+  }
+  function style() {
+    var s = document.createElement('style');
+    s.textContent = '#root{visibility:hidden}#dgate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#12100d;color:#f3e7d3;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;padding:24px}#dgate .b{width:100%;max-width:360px;text-align:center}#dgate h1{font-size:22px;margin:0 0 6px}#dgate p{color:#b9a888;margin:0 0 18px;font-size:15px}#dgate input{width:100%;box-sizing:border-box;padding:14px;border-radius:14px;border:1px solid #3a3227;background:#1c1813;color:#f3e7d3;font-size:18px;text-align:center;letter-spacing:2px;direction:ltr}#dgate button{margin-top:12px;width:100%;padding:14px;border-radius:14px;border:0;background:#c9a227;color:#12100d;font-size:17px;font-weight:700}#dgate .e{color:#f0a58a;font-size:14px;min-height:20px;margin-top:10px;line-height:1.6}#dgate .n{color:#7d7362;font-size:13px;margin-top:14px;line-height:1.7}';
+    document.head.appendChild(s);
+  }
+  function show(msg) {
+    style();
+    var g = document.getElementById('dgate');
+    if (!g) { g = document.createElement('div'); g.id = 'dgate'; document.body.appendChild(g); }
+    g.innerHTML = '<div class="b"><h1>دار الإشارة</h1><p>أدخل الكود للدخول</p>' +
+      '<input id="dci" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="الكود">' +
+      '<button id="dcb">دخول</button><div class="e" id="dce">' + (msg || '') + '</div>' +
+      '<div class="n">الكود بيتحقق من السيرفر في كل فتحة. مفيش دخول من غير إنترنت.</div></div>';
+    var i = document.getElementById('dci'), b = document.getElementById('dcb'), e = document.getElementById('dce');
+    function go() {
+      var v = (i.value || '').trim();
+      if (!v) { e.textContent = 'اكتب الكود الأول'; return; }
+      b.textContent = 'بيتحقق...';
+      check(v).then(function (r) {
+        if (r.ok) { ls(OK, '1'); var el = document.getElementById('dgate'); if (el) el.remove(); document.getElementById('root').style.visibility = 'visible'; }
+        else { b.textContent = 'دخول'; e.textContent = r.msg; }
+      });
+    }
+    b.onclick = go;
+    i.onkeydown = function (ev) { if (ev.key === 'Enter') go(); };
+    setTimeout(function () { try { i.focus(); } catch (x) {} }, 300);
+  }
+  function check(code) {
+    return fetch(GC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: ANON },
+      body: JSON.stringify({ app: 'daresha', code: code, device_id: dev() })
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = {}; try { j = JSON.parse(t); } catch (x) {}
+        if (r.status === 200) { ls(CK, code); return { ok: true }; }
+        if (r.status === 429) return { ok: false, msg: MSG.rate_limited };
+        if (r.status === 403) { ls(CK, null); return { ok: false, msg: MSG.device_limit }; }
+        if (r.status === 401) { ls(CK, null); return { ok: false, msg: MSG[j.error] || MSG.invalid_or_revoked }; }
+        return { ok: false, msg: 'مشكلة في السيرفر دلوقتي. جرب تاني بعد شوية.' };
+      });
+    }).catch(function () { return { ok: false, msg: 'مفيش اتصال بالإنترنت. جرب تاني.' }; });
+  }
+  /* الملف الكبير: مفيش PDF في التطبيق — بنجيبه بلينك موقّع ٥ دقايق بعد التحقق. */
+  function openPdf(ev) {
+    ev.preventDefault();
+    var code = ls(CK);
+    if (!code) { show('الكود محتاج تحقق جديد. اقفل التطبيق وافتحه تاني.'); return; }
+    var w = window.open('', '_blank');
+    fetch(GF, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: ANON },
+      body: JSON.stringify({ app: 'daresha', code: code, device_id: dev(), key: 'daresha-all.pdf' })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.url) { if (w) w.location.href = j.url; else location.href = j.url; }
+      else { if (w) w.close(); alert('الملف مش متاح دلوقتي. اقفل التطبيق وافتحه تاني.'); }
+    }).catch(function () { if (w) w.close(); alert('مفيش اتصال بالإنترنت.'); });
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href*="daresha-all.pdf"]') : null;
+    if (a) openPdf(e);
+  }, true);
+
+  function boot() {
+    var code = ls(CK);
+    if (code) {
+      check(code).then(function (r) {
+        if (r.ok) { document.getElementById('root').style.visibility = 'visible'; }
+        else { show(r.msg); }
+      });
+    } else show('');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+
+</script>
   <script type="module" crossorigin>var hf=Object.defineProperty,gf=Object.defineProperties;var yf=Object.getOwnPropertyDescriptors;var Ni=Object.getOwnPropertySymbols;var kc=Object.prototype.hasOwnProperty,vc=Object.prototype.propertyIsEnumerable;var yc=(H,W,te)=>W in H?hf(H,W,{enumerable:!0,configurable:!0,writable:!0,value:te}):H[W]=te,wc=(H,W)=>{for(var te in W||(W={}))kc.call(W,te)&&yc(H,te,W[te]);if(Ni)for(var te of Ni(W))vc.call(W,te)&&yc(H,te,W[te]);return H},Sc=(H,W)=>gf(H,yf(W));var xc=(H,W)=>{var te={};for(var P in H)kc.call(H,P)&&W.indexOf(P)<0&&(te[P]=H[P]);if(H!=null&&Ni)for(var P of Ni(H))W.indexOf(P)<0&&vc.call(H,P)&&(te[P]=H[P]);return te};(function(){"use strict";var H={exports:{}},W={},te={exports:{}},P={};/**
  * @license React
  * react.production.min.js
